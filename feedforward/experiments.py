@@ -1,5 +1,7 @@
 import os
 import sys
+import time
+import pandas as pd
 import torch
 import torch.nn as nn
 
@@ -66,6 +68,51 @@ def run(layers=2, neurons=128, lr=0.001, optimizer="adam", dropout=0.0, epochs=3
     return accuracy
 
 
+def run_all_experiments():
+    configs = [
+        {"layers": 1, "neurons": 64,  "lr": 0.001, "optimizer": "adam", "dropout": 0.0},
+        {"layers": 2, "neurons": 128, "lr": 0.001, "optimizer": "adam", "dropout": 0.0},
+        {"layers": 2, "neurons": 128, "lr": 0.001, "optimizer": "adam", "dropout": 0.2},
+        {"layers": 3, "neurons": 128, "lr": 0.001, "optimizer": "adam", "dropout": 0.2},
+        {"layers": 2, "neurons": 256, "lr": 0.0005, "optimizer": "adam", "dropout": 0.3},
+        {"layers": 2, "neurons": 128, "lr": 0.01,  "optimizer": "sgd",  "dropout": 0.0},
+    ]
+
+    results = []
+    for idx, cfg in enumerate(configs, start=1):
+        temp_model = FlexibleMLP(layers=cfg["layers"], neurons=cfg["neurons"], dropout=cfg["dropout"])
+        num_params = sum(p.numel() for p in temp_model.parameters())
+
+        start_time = time.time()
+        acc = run(
+            layers=cfg["layers"],
+            neurons=cfg["neurons"],
+            lr=cfg["lr"],
+            optimizer=cfg["optimizer"],
+            dropout=cfg["dropout"],
+        )
+        elapsed = round(time.time() - start_time, 2)
+
+        print(f"Опит {idx}: слоеве={cfg['layers']}, неврони={cfg['neurons']}, lr={cfg['lr']}, "
+              f"оптимизатор={cfg['optimizer']}, dropout={cfg['dropout']} -> Точност: {acc}% ({elapsed} сек.)")
+
+        results.append({
+            "experiment": idx,
+            "layers": cfg["layers"],
+            "neurons": cfg["neurons"],
+            "lr": cfg["lr"],
+            "optimizer": cfg["optimizer"],
+            "dropout": cfg["dropout"],
+            "accuracy": acc,
+            "train_time_sec": elapsed,
+            "params": num_params,
+        })
+
+    csv_path = os.path.join(ROOT_DIR, "results", "ff_experiments.csv")
+    os.makedirs(os.path.dirname(csv_path), exist_ok=True)
+    pd.DataFrame(results).to_csv(csv_path, index=False)
+    print("\nВсички резултати са запазени в: results/ff_experiments.csv")
+
+
 if __name__ == "__main__":
-    acc = run(layers=2, neurons=128, lr=0.001, optimizer="adam", dropout=0.0)
-    print(f"Точност от единичен опит: {acc}%")
+    run_all_experiments()
